@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Token Radar</title>
+  <link rel="stylesheet" href="app.css">
+  <script defer src="../data.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="#">Token Radar <span> / Protocol valuations</span></a><span id="asof"></span></header>
+  <main>
+    <section id="board-view">
+      <div class="intro"><div><p class="kicker">THE PRE-TOKEN LANDSCAPE</p><h1>Find the signals<br>behind the value.</h1><p>Explore protocols without a recorded token, ranked using their onchain peers.</p></div><div class="summary"><span>Protocols tracked</span><strong id="total"></strong><small>Snapshot-based estimates, not prices</small></div></div>
+      <div class="section-heading"><div><h2>Protocol board</h2><p>Compare estimated value, activity and footprint.</p></div><span id="count" aria-live="polite"></span></div>
+      <div class="filters"><label>Search<input id="search" type="search" placeholder="Name or slug"></label><label>Category<select id="category"><option value="">All categories</option></select></label><label>Chain<select id="chain"><option value="">All chains</option></select></label><label class="check"><input id="watchlist" type="checkbox"> Watchlist only</label></div>
+      <div class="table-wrap"><table><thead><tr><th><button data-sort="rank">Rank</button></th><th><button data-sort="name">Protocol</button></th><th><button data-sort="category">Category</button></th><th><button data-sort="chains">Chains</button></th><th><button data-sort="tvl_usd">TVL</button></th><th><button data-sort="change_7d">7d change</button></th><th><button data-sort="implied_value_usd">Implied value</button></th><th><button data-sort="ratio">Value / TVL</button></th></tr></thead><tbody id="rows"></tbody></table><p id="empty" hidden>No protocols match these filters.</p></div>
+    </section>
+    <section id="detail-view" hidden><button id="back" class="back">← Back to board</button><div id="detail"></div></section>
+    <section class="method"><div><p class="kicker">THE METHOD</p><h2>How this radar<br>values protocols</h2></div><div><p>Estimated value starts with TVL multiplied by the median market-cap-to-TVL ratio of tokenized peers in the same category. Peers come from this snapshot and must have positive market cap and TVL. Categories with fewer than four peers, missing categories and categories without peers use the global median.</p><p>That baseline is adjusted for 7-day growth, maturity and chain breadth. Growth is clamped to −60% through 120% and uses <span class="formula">1 + 0.45 × g / (40 + |g|)</span>; missing growth is neutral. Maturity is <span class="formula">0.8 + 0.35 × years / (years + 1.5)</span>, measured from listing to the snapshot date, with missing or future dates treated as zero years. Breadth is <span class="formula">1 + 0.04 × min(chains − 1, 5)</span>.</p><p>Only protocols with no recorded market cap, symbol or Gecko ID enter the board. Raw estimates determine rank; displayed values are rounded and adjusted downward when needed to keep them decreasing. Estimates are model outputs, not market prices.</p><div id="peer-summary" class="peer-summary"></div></div></section>
+  </main><footer>Token Radar <span>Built from a fixed snapshot · Estimates are not financial advice</span></footer>
+</body>
+</html>
