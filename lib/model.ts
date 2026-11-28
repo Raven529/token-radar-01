@@ -21,6 +21,12 @@ const median = (values: number[]) => {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 export const isPreToken = (p: SnapshotProtocol) => p.mcap_usd === null && p.gecko_id === null && p.symbol === null;
+const excludedCategories = new Set(['Bridge', 'Canonical Bridge', 'Liquid Staking', 'Liquid Restaking', 'Restaked BTC', 'CEX']);
+export const isBoardEligible = (p: SnapshotProtocol) => isPreToken(p)
+  && (p.category === null || !excludedCategories.has(p.category))
+  && !/ (?:v\d+(?:\.\d+)?|\d+\.\d+)$/i.test(p.name)
+  && !/\b(?:wrapped|staked|staking)\b/i.test(p.name)
+  && !/^(?:Binance|Coinbase|Bybit|Kraken|Bitget|OKX|Bitfinex|Gemini)/i.test(p.name);
 
 export function farmSteps(p: SnapshotProtocol): string[] {
   const chain = p.chains[0] ?? 'its supported chain';
@@ -58,7 +64,7 @@ export function buildRadar(snapshot: Snapshot) {
     const ratios = groups.get(category)!;
     categories[category] = { count: ratios.length, multiple: ratios.length >= 4 ? median(ratios) : global, fallback: ratios.length < 4 };
   }
-  const scored = snapshot.protocols.filter(isPreToken).map(p => {
+  const scored = snapshot.protocols.filter(isBoardEligible).map(p => {
     const multiple = p.category === null ? global : categories[p.category]?.multiple ?? global;
     const g = p.change_7d === null ? 0 : Math.max(-60, Math.min(120, p.change_7d));
     const growth = 1 + 0.45 * g / (40 + Math.abs(g));

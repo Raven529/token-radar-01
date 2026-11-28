@@ -13,3 +13,14 @@ test('uses category median, fallback and snapshot factors to rank tokenless prot
   assert.equal(radar.model.categories.Dexs.count, 4);
   assert.equal(boardIssue(board, snapshot), null);
 });
+
+test('board excludes tokenized protocols and screened product categories and names', () => {
+  const excluded = [
+    ...['Bridge', 'Canonical Bridge', 'Liquid Staking', 'Liquid Restaking', 'Restaked BTC', 'CEX'].map((category, i) => protocol(`category${i}`, { category })),
+    ...['Alpha V2', 'Alpha v2.3', 'Alpha 2.3', 'Wrapped Alpha', 'Alpha STAKED', 'Alpha staking pool', 'Binance Alpha', 'Coinbase Alpha', 'Bybit Alpha', 'Kraken Alpha', 'Bitget Alpha', 'OKX Alpha', 'Bitfinex Alpha', 'Gemini Alpha'].map((name, i) => protocol(`name${i}`, { name })),
+    protocol('gecko', { gecko_id: 'id' }), protocol('symbol', { symbol: 'SYM' }), protocol('mcap', { mcap_usd: 1 }),
+  ];
+  const included = [protocol('valid', { name: 'Unwrapped Alpha' }), protocol('null-category', { category: null }), protocol('version-inside', { name: 'Alpha V2 Pool' })];
+  const snapshot = { as_of: '2024-01-01', source: 'fixture', floor_usd: 1, watchlist: [], protocols: [protocol('peer', { mcap_usd: 100 }), ...excluded, ...included] };
+  assert.deepEqual(new Set(buildRadar(snapshot).board.map(row => row.slug)), new Set(['valid', 'null-category', 'version-inside']));
+});
