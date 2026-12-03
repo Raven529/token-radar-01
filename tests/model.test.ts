@@ -25,3 +25,12 @@ test('board excludes tokenized protocols and screened product categories and nam
   const snapshot = { as_of: '2024-01-01', source: 'fixture', floor_usd: 1, watchlist: [], protocols: [protocol('peer', { mcap_usd: 100 }), ...excluded, ...included] };
   assert.deepEqual(new Set(buildRadar(snapshot).board.map(row => row.slug)), new Set(['valid', 'null-category', 'version-inside']));
 });
+
+test('farm plan uses protocol context and percent TVL change', () => {
+  const snapshot = { as_of: '2026-11-14', source: 'fixture', floor_usd: 1, watchlist: ['example'], protocols: [protocol('peer', { mcap_usd: 100 }), protocol('example', { name: 'Example', tvl_usd: 25_000_000, chains: ['Ethereum', 'Base'], change_7d: -2.2, listed_at: '2026-08-01' })] };
+  const steps = buildRadar(snapshot).board[0].farm_steps;
+  assert.match(steps[2], /across 2 chains \(Ethereum and Base\) for a mid-sized protocol/);
+  assert.match(steps[3], /pool depth, fee tiers and impermanent-loss exposure/);
+  assert.match(steps[4], /TVL fell 2\.2% over the last 7 days — this radar ranks it #1 in the top 10/);
+  assert.match(steps[4], /watchlist.*within the next 90 days/);
+});
