@@ -2,3 +2,11 @@
 
 /* Keep long protocol footprints from expanding the board beyond its container. */
 table{table-layout:fixed;min-width:1000px}th:nth-child(1){width:6%}th:nth-child(2){width:18%}th:nth-child(3){width:14%}th:nth-child(4){width:18%}th:nth-child(5){width:10%}th:nth-child(6){width:10%}th:nth-child(7){width:13%}th:nth-child(8){width:11%}td:nth-child(2),td:nth-child(3),td:nth-child(4){overflow:hidden;text-overflow:ellipsis}.protocol-link{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slug{overflow:hidden;text-overflow:ellipsis}
+
+/* Compact the board header to give the ranked protocols more room. */
+.topbar{height:52px}.intro{padding:12px 0;align-items:center}.intro .kicker{margin-bottom:4px}.intro h1{font-size:36px;line-height:1.05;margin-bottom:4px}.summary strong{font-size:32px}.section-heading{margin-bottom:8px}.section-heading h2{font-size:24px;margin-bottom:2px}.filters{margin-bottom:8px}.filters label{gap:3px}.filters input:not([type=checkbox]),.filters select{padding:7px 12px}.filters .check{min-height:36px}th button{padding-top:9px;padding-bottom:9px}
+@media(max-width:800px){.intro{padding:16px 0}.intro h1{font-size:clamp(28px,5vw,36px)}}
+@media(min-width:1001px){#board-view{display:grid;grid-template-columns:230px minmax(0,1fr);column-gap:20px}.intro,.table-wrap{grid-column:1/-1}.section-heading{margin-bottom:8px}.filters{margin-bottom:8px}.topbar{height:42px}.intro h1{font-size:30px}.intro{padding:8px 0}th button{padding-top:6px;padding-bottom:6px}}
+@media(min-width:1001px){.section-heading{display:block;align-self:end}.section-heading p{font-size:12px;white-space:nowrap}.section-heading>span{font-size:12px}}
+@media(min-width:1001px){.topbar{height:36px}}
+@media(min-width:1001px){#board-view{grid-template-columns:310px minmax(0,1fr)}}
