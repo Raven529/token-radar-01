@@ -8,6 +8,7 @@ test('uses the fitted model and reports held-out validation', () => {
   const snapshot = { as_of: '2024-01-01', source: 'fixture', floor_usd: 1, watchlist: ['a'], protocols: [...peers, protocol('a', { change_7d: 40, chains: ['Ethereum', 'Arbitrum'] }), protocol('b', { category: null })] };
   const { board, radar } = buildRadar(snapshot);
   assert.equal(board.length, 2);
+  assert.ok(board.every(row => row.model.growth_factor === 1));
   assert.ok(board.every(row => Math.abs(row.model.multiple - row.model.implied_raw / row.tvl_usd) < 1e-12));
   assert.equal(radar.model.validation.method, 'leave-one-out');
   assert.equal(radar.model.validation.n_peers, 128);
