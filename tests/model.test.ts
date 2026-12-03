@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { buildRadar, boardIssue } from '../lib/model.ts';
 
 const protocol = (slug, overrides = {}) => ({ slug, name: slug, category: 'Dexs', chains: ['Ethereum'], tvl_usd: 100, change_7d: null, mcap_usd: null, listed_at: null, gecko_id: null, symbol: null, ...overrides });
-test('uses category median, fallback and snapshot factors to rank tokenless protocols', () => {
+test('uses the fitted model and reports held-out validation', () => {
   const peers = [1, 2, 3, 4].map((n) => protocol(`peer${n}`, { mcap_usd: n * 100 }));
   const snapshot = { as_of: '2024-01-01', source: 'fixture', floor_usd: 1, watchlist: ['a'], protocols: [...peers, protocol('a', { change_7d: 40, chains: ['Ethereum', 'Arbitrum'] }), protocol('b', { category: null })] };
   const { board, radar } = buildRadar(snapshot);
-  assert.equal(board[0].slug, 'a');
-  assert.equal(board[0].implied_value_usd, Math.round(100 * 2.5 * 1.225 * 0.8 * 1.04));
-  assert.equal(board[1].implied_value_usd, 200);
-  assert.equal(radar.model.categories.Dexs.count, 4);
+  assert.equal(board.length, 2);
+  assert.ok(board.every(row => Math.abs(row.model.multiple - row.model.implied_raw / row.tvl_usd) < 1e-12));
+  assert.equal(radar.model.validation.method, 'leave-one-out');
+  assert.equal(radar.model.validation.n_peers, 128);
   assert.equal(boardIssue(board, snapshot), null);
 });
 

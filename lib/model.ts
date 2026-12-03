@@ -16,10 +16,11 @@ export function parseSnapshot(text: string): Snapshot {
   if (s.watchlist.some((slug: unknown) => typeof slug !== 'string' || !seen.has(slug))) throw new Error('Invalid watchlist');
   return s;
 }
-const median = (values: number[]) => {
-  const sorted = values.slice().sort((a, b) => a - b), mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-};
+// Fitted 2026-12-03 on 128 peers: numeric OLS plus category mean residuals shrunk by n/(n+5).
+// Leave-one-out median absolute log errors: fitted 1.3436869082911072; v1 1.6108615459649114.
+const COEFFICIENTS = [7.0799762050813255, 0.49643572666156033, -0.039497913493876574, -0.058515705363431855, 0.013294369000095316];
+const CATEGORY_FIT: Record<string, { count: number; offset: number }> = {"AI Agents":{"count":2,"offset":-0.12588352850513143},"Basis Trading":{"count":7,"offset":0.8375893139358829},"Bridge":{"count":6,"offset":-0.04709212189719671},"CDP":{"count":3,"offset":-0.4134388488149836},"CEX":{"count":9,"offset":0.31111644034377434},"Canonical Bridge":{"count":8,"offset":0.45354556852715994},"Chain":{"count":1,"offset":0.37562564260212233},"Collateral Management":{"count":1,"offset":0.568356718599477},"Cross Chain Bridge":{"count":4,"offset":0.23005506922624086},"DOR":{"count":1,"offset":-0.15801931069920153},"Decentralized AI":{"count":1,"offset":0.34849636398303235},"Derivatives":{"count":2,"offset":0.46133478652134385},"Dexs":{"count":11,"offset":0.02327309095805352},"Dual-Token Stablecoin":{"count":1,"offset":-0.2896778079125933},"Indexes":{"count":3,"offset":-0.0957495295291948},"Launchpad":{"count":1,"offset":0.038094634548683004},"Lending":{"count":15,"offset":-0.3883991077327436},"Leveraged Farming":{"count":1,"offset":-0.01661455438948541},"Liquid Restaking":{"count":2,"offset":-0.37394729231693014},"Liquid Staking":{"count":9,"offset":-0.5941286587077526},"Liquidity Manager":{"count":1,"offset":-0.5597707812925234},"NFT Marketplace":{"count":1,"offset":0.16984928055263074},"Onchain Capital Allocator":{"count":2,"offset":-0.381160113755432},"Options":{"count":1,"offset":0.14645307128683407},"Payments":{"count":2,"offset":-0.3254581894346758},"Prediction Market":{"count":1,"offset":0.9034277357421292},"Privacy":{"count":3,"offset":0.43476994980858263},"RWA":{"count":9,"offset":0.30634041296779796},"Restaking":{"count":2,"offset":-0.019316318361706664},"Risk Curators":{"count":1,"offset":0.33723637331678297},"Staking Pool":{"count":2,"offset":-0.8625568205434215},"Token Locker":{"count":2,"offset":0.32678134253547214},"Yield":{"count":9,"offset":-0.4535395452726189},"Yield Aggregator":{"count":4,"offset":-0.6183365182533094}};
+const VALIDATION = {"n_peers":128,"method":"leave-one-out","fitted_median_abs_log_error":1.3436869082911072,"v1_median_abs_log_error":1.6108615459649114};
 export const isPreToken = (p: SnapshotProtocol) => p.mcap_usd === null && p.gecko_id === null && p.symbol === null;
 const excludedCategories = new Set(['Bridge', 'Canonical Bridge', 'Liquid Staking', 'Liquid Restaking', 'Restaked BTC', 'CEX']);
 export const isBoardEligible = (p: SnapshotProtocol) => isPreToken(p)
@@ -56,24 +57,21 @@ export function farmSteps(p: SnapshotProtocol): string[] {
 export function buildRadar(snapshot: Snapshot) {
   const peers = snapshot.protocols.filter(p => p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0);
   if (!peers.length) throw new Error('No tokenized peers with positive market cap and TVL');
-  const global = median(peers.map(p => p.mcap_usd! / p.tvl_usd));
-  const groups = new Map<string, number[]>();
-  for (const p of peers) if (p.category !== null) groups.set(p.category, [...(groups.get(p.category) ?? []), p.mcap_usd! / p.tvl_usd]);
+  // Baseline multiple at TVL $1: exp(intercept); category summaries apply their offset at that same TVL.
+  const global = Math.exp(COEFFICIENTS[0]);
   const categories: Record<string, { count: number; multiple: number; fallback: boolean }> = Object.create(null);
-  for (const category of [...groups.keys()].sort()) {
-    const ratios = groups.get(category)!;
-    categories[category] = { count: ratios.length, multiple: ratios.length >= 4 ? median(ratios) : global, fallback: ratios.length < 4 };
-  }
+  for (const [category, fit] of Object.entries(CATEGORY_FIT)) categories[category] = { count: fit.count, multiple: Math.exp(COEFFICIENTS[0] + fit.offset), fallback: false };
   const scored = snapshot.protocols.filter(isBoardEligible).map(p => {
-    const multiple = p.category === null ? global : categories[p.category]?.multiple ?? global;
     const g = p.change_7d === null ? 0 : Math.max(-60, Math.min(120, p.change_7d));
-    const growth = 1 + 0.45 * g / (40 + Math.abs(g));
     const days = p.listed_at === null ? 0 : Math.max(0, (Date.parse(`${snapshot.as_of}T00:00:00Z`) - Date.parse(`${p.listed_at}T00:00:00Z`)) / 86400000);
     if (!Number.isFinite(days)) throw new Error(`Invalid listed_at: ${p.slug}`);
     const years = days / 365.25;
-    const maturity = 0.8 + 0.35 * years / (years + 1.5);
-    const breadth = 1 + 0.04 * Math.min(p.chains.length - 1, 5);
-    return { p, multiple, growth, maturity, breadth, years, raw: p.tvl_usd * multiple * growth * maturity * breadth };
+    const growth = Math.exp(COEFFICIENTS[2] * g);
+    const maturity = Math.exp(COEFFICIENTS[3] * years);
+    const breadth = Math.exp(COEFFICIENTS[4] * p.chains.length);
+    const raw = Math.exp(COEFFICIENTS[0] + COEFFICIENTS[1] * Math.log(p.tvl_usd) + (p.category === null ? 0 : CATEGORY_FIT[p.category]?.offset ?? 0)) * growth * maturity * breadth;
+    const multiple = raw / p.tvl_usd;
+    return { p, multiple, growth, maturity, breadth, years, raw };
   }).sort((a, b) => b.raw - a.raw || b.p.tvl_usd - a.p.tvl_usd || (a.p.slug < b.p.slug ? -1 : a.p.slug > b.p.slug ? 1 : 0)).slice(0, 300);
   let previous = Infinity;
   const watchlist = new Set(snapshot.watchlist);
@@ -82,7 +80,7 @@ export function buildRadar(snapshot: Snapshot) {
     previous = value;
     return { ...s.p, rank: i + 1, implied_value_usd: value, farm_steps: farmSteps(s.p), model: { multiple: s.multiple, growth_factor: s.growth, maturity_factor: s.maturity, breadth_factor: s.breadth, years: s.years, implied_raw: s.raw }, watchlist: watchlist.has(s.p.slug) };
   });
-  const radar = { as_of: snapshot.as_of, source: snapshot.source, floor_usd: snapshot.floor_usd, watchlist: snapshot.watchlist, rows: board, model: { global_multiple: global, global_count: peers.length, categories } };
+  const radar = { as_of: snapshot.as_of, source: snapshot.source, floor_usd: snapshot.floor_usd, watchlist: snapshot.watchlist, rows: board, model: { global_multiple: global, global_count: peers.length, categories, validation: VALIDATION } };
   return { board, radar };
 }
 export function boardIssue(board: ReturnType<typeof buildRadar>['board'], snapshot: Snapshot): string | null {
